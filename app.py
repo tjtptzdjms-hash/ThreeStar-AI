@@ -1,8 +1,10 @@
 import io, os, re
+from datetime import datetime, timedelta
 from pathlib import Path
 import pandas as pd
 import requests
 import streamlit as st
+from prediction_records import TZ
 
 st.set_page_config(page_title='三星彩統計實驗室',layout='wide')
 DATA=Path('draws.csv')
@@ -49,6 +51,19 @@ with st.sidebar:
     st.markdown('[官方開獎查詢](https://lotto.ctbcbank.com/result_all.htm)')
 
 df=load()
+if not df.empty:
+    latest_draw = df['date'].max().date()
+    st.caption(f'最新開獎資料日期：{latest_draw.isoformat()}（台灣時間）')
+    # Allow today's scheduled update to finish; Sunday is not a regular draw day.
+    expected_draw = datetime.now(TZ).date() - timedelta(days=1)
+    if expected_draw.weekday() == 6:
+        expected_draw -= timedelta(days=1)
+    if latest_draw < expected_draw:
+        st.warning(
+            f'開獎資料可能已過期：依例行開獎日，截至昨天應至少有 '
+            f'{expected_draw.isoformat()} 的資料。'
+            '目前統計只涵蓋已收錄的期數，最新獎號請以官方公告為準。'
+        )
 if df.empty:
     st.warning('目前沒有已驗證的歷史資料。請先匯入 CSV；系統不會把示範號碼當成真實獎號。')
     st.download_button('下載 CSV 範本','date,issue,number\n2026-01-01,example-001,007\n','template.csv','text/csv')
